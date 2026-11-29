@@ -48,7 +48,7 @@ export interface SeasonExportSegment {
   beginSec: number;
   endSec: number;
   durationSec: number;
-  /** Exact 5 `SeasonExportPlayer.id`'s. */
+  /** `SeasonExportPlayer.id`'s van de opgeslagen opstelling (normaal 5). */
   playerIds: string[];
   pointsFor: number;
   pointsAgainst: number;

@@ -9,13 +9,18 @@ import type { SeasonExportDelivery } from '../../infrastructure/seasonExport/sha
 export type SeasonExportOutcome = SeasonExportDelivery | 'empty' | 'read-error' | 'failed';
 
 export interface RunSeasonExportDeps {
-  /** Dezelfde lijst als Historie toont (`CompletedGameRepository.safeList`). */
+  /**
+   * De Historie-lijst, fail-closed (`readCompletedGamesForExport`): `error`
+   * zolang de cloudlijst niet server-bevestigd is (ook alleen-cache/offline).
+   */
   readGames: () => CompletedGamesReadResult;
   settings: SeasonExportSettingsInput;
   deliver: (json: string, filename: string, shareTitle: string) => Promise<SeasonExportDelivery>;
   shareTitle: string;
   /** `true` zolang de cloudhistorie ontbreekt of onleesbaar is: de lijst kan dan onvolledig zijn. */
   historyIncomplete?: boolean;
+  /** Aantal wedstrijden dat Historie op dit moment toont; een verschil komt als waarschuwing in het bestand. */
+  expectedGameCount?: number;
   now?: Date;
 }
 
@@ -41,7 +46,7 @@ export async function runSeasonExport(deps: RunSeasonExportDeps): Promise<Season
       games,
       settings: deps.settings,
       now,
-      expectedGameCount: games.length,
+      expectedGameCount: deps.expectedGameCount ?? games.length,
     });
     return await deps.deliver(
       JSON.stringify(payload),

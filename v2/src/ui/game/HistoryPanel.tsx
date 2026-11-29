@@ -149,10 +149,12 @@ export interface HistoryPanelProps {
   tag2Label?: string;
   /**
    * Seizoensexport: instellingen voor het bestand en de leesfunctie voor
-   * dezelfde lijst als Historie toont (`CompletedGameRepository.safeList`).
-   * `undefined` = geen exportknop. In cloudmodus telt een nog niet geladen
-   * (`cloudSync === null`) of onleesbare (`cloudReadError`) cloudhistorie als
-   * "mogelijk onvolledig": er komt dan geen bestand.
+   * dezelfde lijst als Historie toont, fail-closed via
+   * `readCompletedGamesForExport` (zelfde bron als de JSON-back-up: geen
+   * bestand zolang de cloudlijst niet server-bevestigd is, ook offline/cache).
+   * `undefined` = geen exportknop. Extra UI-vangnet: een nog niet geladen
+   * (`cloudSync === null`) of onleesbare (`cloudReadError`) cloudhistorie
+   * geeft ook geen bestand.
    */
   seasonExport?: {
     settings: SeasonExportSettingsInput;
@@ -274,6 +276,7 @@ export function HistoryPanel({
       deliver: shareOrDownloadSeasonExport,
       shareTitle: t(lang, 'seasonExportShareTitle'),
       historyIncomplete: cloudSync === null || cloudReadError === true,
+      expectedGameCount: games.filter((g) => g.deletedAt == null).length,
     });
     setExportOutcome(outcome);
     setExportBusy(false);
@@ -297,12 +300,15 @@ export function HistoryPanel({
         type="button"
         className="btn-outline"
         data-testid="season-export-btn"
+        aria-describedby="history-season-export-hint"
         disabled={games.length === 0 || exportBusy}
         onClick={() => void handleSeasonExport()}
       >
         {t(lang, 'seasonExportBtn')}
       </button>
-      <span className="history-season-export__hint">{t(lang, 'seasonExportHint')}</span>
+      <span id="history-season-export-hint" className="history-season-export__hint">
+        {t(lang, 'seasonExportHint')}
+      </span>
       {exportOutcomeKey != null ? (
         <p
           role={exportOutcome === 'read-error' || exportOutcome === 'failed' ? 'alert' : 'status'}

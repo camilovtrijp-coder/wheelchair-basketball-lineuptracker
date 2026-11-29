@@ -173,6 +173,9 @@ const NON_RETRYABLE_CODES = new Set([
 export class CompositeCompletedGameRepository implements CompletedGameRepository {
   private cloudGames: CompletedGame[] = [];
   private cloudSync: SyncState | null = null;
+  /** `true` na een cloud-leesfout, tot de volgende cloud-snapshot. De laatst
+   * ontvangen lijst kan dan achterlopen: `safeListForBackup()` faalt. */
+  private cloudReadFailed = false;
   private readonly listeners = new Map<Listener, ErrorListener | undefined>();
   private cloudUnsubscribe: (() => void) | null = null;
 
@@ -269,11 +272,11 @@ export class CompositeCompletedGameRepository implements CompletedGameRepository
   safeListForBackup(): CompletedGamesReadResult {
     // Zelfde samenvoeging als Historie (`safeList()`), maar fail-closed: een
     // lokale strikte leesfout of een cloudlijst die nog niet server-bevestigd
-    // is (nooit ontvangen, alleen cache/offline) is nooit "leeg" of "volledig"
+    // is (nooit ontvangen, alleen cache/offline, of na een cloud-leesfout) is nooit "leeg" of "volledig"
     // — de aanroeper maakt dan GEEN bestand.
     const localResult = this.local.safeListStrict ? this.local.safeListStrict() : this.readLocal();
     if (localResult.status === 'error') return { status: 'error', games: [] };
-    if (this.cloudSync === null || this.cloudSync.fromCache) {
+    if (this.cloudSync === null || this.cloudSync.fromCache || this.cloudReadFailed) {
       return { status: 'error', games: [] };
     }
     const games = this.mergeGames(localResult.games, this.cloudGames);
@@ -598,6 +601,7 @@ export class CompositeCompletedGameRepository implements CompletedGameRepository
         (games, sync, pendingIds) => {
           this.cloudGames = games;
           this.cloudSync = sync;
+          this.cloudReadFailed = false;
           this.cloudPendingIds = pendingIds ?? null;
           // Resurrectie-preventie (zie bestandsdocstring): een net binnen-
           // gekomen cloud-tombstone ruimt een eventuele niet-getombstoned
@@ -624,6 +628,7 @@ export class CompositeCompletedGameRepository implements CompletedGameRepository
           this.processCorrectionUploads();
         },
         (err) => {
+          this.cloudReadFailed = true;
           for (const errorListener of this.listeners.values()) {
             if (errorListener) errorListener(err);
           }
@@ -638,6 +643,7 @@ export class CompositeCompletedGameRepository implements CompletedGameRepository
         this.cloudUnsubscribe = null;
         this.cloudGames = [];
         this.cloudSync = null;
+        this.cloudReadFailed = false;
         this.cloudPendingIds = null;
         this.confirmedCorrectionIds.clear();
       }

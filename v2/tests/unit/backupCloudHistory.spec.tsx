@@ -3,10 +3,12 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, fireEvent, cleanup } from '@testing-library/preact';
 import { CompositeCompletedGameRepository } from '../../src/infrastructure/game/CompositeCompletedGameRepository';
 import type { CloudCompletedGameSource } from '../../src/infrastructure/game/FirestoreCompletedGameRepository';
-import type {
-  CompletedGameRepository,
-  CompletedGamesReadResult,
+import {
+  readCompletedGamesForExport,
+  type CompletedGameRepository,
+  type CompletedGamesReadResult,
 } from '../../src/application/game/CompletedGameRepository';
+import { runSeasonExport } from '../../src/application/seasonExport/runSeasonExport';
 import type { CompletedGame } from '../../src/domain/game/types';
 import type { SyncState } from '../../src/domain/syncState';
 import { buildBackupPayload } from '../../src/domain/backup/export';
@@ -104,12 +106,20 @@ class FakeLocal implements CompletedGameRepository {
 
 class FakeCloud implements CloudCompletedGameSource {
   private onNext: ((games: CompletedGame[], sync: SyncState) => void) | null = null;
-  subscribe(onNext: (games: CompletedGame[], sync: SyncState) => void): () => void {
+  private onError: ((err: unknown) => void) | null = null;
+  subscribe(
+    onNext: (games: CompletedGame[], sync: SyncState) => void,
+    onError?: (err: unknown) => void,
+  ): () => void {
     this.onNext = onNext;
+    this.onError = onError ?? null;
     return () => undefined;
   }
   emit(games: CompletedGame[], sync: SyncState = SYNCED) {
     this.onNext?.(games, sync);
+  }
+  fail(err: unknown = new Error('permission-denied')) {
+    this.onError?.(err);
   }
 }
 
@@ -160,6 +170,21 @@ describe('Composite.safeListForBackup — back-up bevat wat Historie toont', () 
     local.add(game({ id: 'lokaal' }));
     cloud.emit([game({ id: 'cloud' })], CACHED);
     expect(repo.safeListForBackup()).toEqual({ status: 'error', games: [] });
+  });
+
+  it('faalt na een cloud-leesfout (laatste snapshot kan achterlopen) tot er weer een snapshot is', () => {
+    const { cloud, repo } = setup();
+    cloud.emit([game({ id: 'cloud' })]);
+    expect(repo.safeListForBackup().status).toBe('ok');
+    cloud.fail();
+    expect(repo.safeListForBackup()).toEqual({ status: 'error', games: [] });
+    cloud.emit([game({ id: 'cloud' }), game({ id: 'nieuw' })]);
+    expect(
+      repo
+        .safeListForBackup()
+        .games.map((g) => g.id)
+        .sort(),
+    ).toEqual(['cloud', 'nieuw']);
   });
 
   it('faalt bij een lokale strikte leesfout', () => {
@@ -258,5 +283,62 @@ describe('BackupPanel — export in cloudmodus', () => {
       data: { completedGames: CompletedGame[] };
     };
     expect(payload.data.completedGames.map((g) => g.id)).toEqual(['lokaal']);
+  });
+});
+
+describe('seizoensexport gebruikt dezelfde fail-closed bron als de back-up', () => {
+  const settings = {
+    teamName: 'Testteam',
+    quarterCount: 4,
+    useClassLimit: false,
+    classBaseLimit: 14.5,
+    maxBonus: 2.5,
+  };
+  function exportWith(repo: CompletedGameRepository) {
+    const deliver = vi.fn(async () => 'downloaded' as const);
+    const run = runSeasonExport({
+      readGames: () => readCompletedGamesForExport(repo),
+      settings,
+      deliver,
+      shareTitle: 'Seizoensexport',
+    });
+    return { run, deliver };
+  }
+
+  it('alleen-cache (offline) cloudlijst: geen bestand, ook al toont Historie wedstrijden', async () => {
+    const { cloud, repo } = setup();
+    cloud.emit([game({ id: 'a' }), game({ id: 'b' })], CACHED);
+    expect(repo.list()).toHaveLength(2); // Historie toont ze wel
+    const { run, deliver } = exportWith(repo);
+    await expect(run).resolves.toBe('read-error');
+    expect(deliver).not.toHaveBeenCalled();
+  });
+
+  it('na een cloud-leesfout: geen bestand', async () => {
+    const { cloud, repo } = setup();
+    cloud.emit([game({ id: 'a' })]);
+    cloud.fail();
+    const { run, deliver } = exportWith(repo);
+    await expect(run).resolves.toBe('read-error');
+    expect(deliver).not.toHaveBeenCalled();
+  });
+
+  it('server-bevestigde lijst: bestand met evenveel wedstrijden als Historie', async () => {
+    const { local, cloud, repo } = setup();
+    local.add(game({ id: 'lokaal', date: '2026-02-01T00:00:00.000Z' }));
+    cloud.emit([game({ id: 'a' }), game({ id: 'b', date: '2026-01-02T00:00:00.000Z' })]);
+    const { run, deliver } = exportWith(repo);
+    await expect(run).resolves.toBe('downloaded');
+    const json = (deliver.mock.calls[0] as unknown as [string])[0];
+    expect(JSON.parse(json).games).toHaveLength(repo.list().length);
+  });
+
+  it('lokale modus: één onleesbaar item geeft een fout in plaats van een kortere lijst', async () => {
+    const local = new FakeLocal();
+    local.add(game({ id: 'lokaal' }));
+    local.strictStatus = 'error';
+    const { run, deliver } = exportWith(local);
+    await expect(run).resolves.toBe('read-error');
+    expect(deliver).not.toHaveBeenCalled();
   });
 });

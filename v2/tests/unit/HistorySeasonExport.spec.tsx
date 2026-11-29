@@ -44,7 +44,13 @@ describe('ui/game/HistoryPanel — seizoensexport', () => {
     expect(nl.getByTestId('season-export-btn').textContent).toBe('Seizoensexport');
     cleanup();
     const en = renderPanel(ok, { lang: 'en' });
-    expect(en.getByTestId('season-export-btn').textContent).toBe('Season export');
+    const btn = en.getByTestId('season-export-btn');
+    expect(btn.textContent).toBe('Season export');
+    const hintId = btn.getAttribute('aria-describedby');
+    expect(hintId).toBeTruthy();
+    expect(en.container.querySelector(`#${hintId}`)?.textContent).toBe(
+      'All finished games in one file for your season analysis.',
+    );
   });
 
   it('zonder seizoensexport-prop is er geen knop', () => {

@@ -32,6 +32,17 @@ describe('application/seasonExport — runSeasonExport', () => {
     expect(parsed.games).toHaveLength(3);
   });
 
+  it('meldt in het bestand als Historie een ander aantal wedstrijden toont', async () => {
+    const { deliver, args } = deps({ expectedGameCount: 4 });
+    await expect(runSeasonExport(args)).resolves.toBe('downloaded');
+    const [json] = deliver.mock.calls[0] as unknown as [string];
+    expect(JSON.parse(json).warnings).toMatchObject([{ code: 'game-count-mismatch', count: 3 }]);
+    const same = deps({ expectedGameCount: 3 });
+    await runSeasonExport(same.args);
+    const [json2] = same.deliver.mock.calls[0] as unknown as [string];
+    expect(JSON.parse(json2).warnings).toEqual([]);
+  });
+
   it('leesfout: geen bestand, geen lege lijst', async () => {
     const { deliver, args } = deps({ readGames: () => ({ status: 'error', games: [] }) });
     await expect(runSeasonExport(args)).resolves.toBe('read-error');

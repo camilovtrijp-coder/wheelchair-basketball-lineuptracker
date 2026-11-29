@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { AsyncSettingsRepository } from '../../application/settings/AsyncSettingsRepository';
 import type { AsyncRosterRepository } from '../../application/roster/AsyncRosterRepository';
 import type { GameRepository } from '../../application/game/GameRepository';
-import type { CompletedGameRepository } from '../../application/game/CompletedGameRepository';
+import {
+  readCompletedGamesForExport,
+  type CompletedGameRepository,
+} from '../../application/game/CompletedGameRepository';
 import type { LangWritePort } from '../../application/i18n/LangRepository';
 import {
   captureSnapshot,
@@ -154,10 +157,7 @@ export function BackupPanel({
   }, [organizationId, teamId, canWrite]);
 
   function readCompletedForBackup() {
-    if (completedGameRepo.safeListForBackup) return completedGameRepo.safeListForBackup();
-    if (completedGameRepo.safeListStrict) return completedGameRepo.safeListStrict();
-    if (completedGameRepo.safeList) return completedGameRepo.safeList();
-    return { status: 'ok' as const, games: completedGameRepo.list() };
+    return readCompletedGamesForExport(completedGameRepo);
   }
 
   function handleExport() {

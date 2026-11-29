@@ -200,3 +200,21 @@ export interface CompletedGameRepository {
    */
   hasConfirmedCloudCopy?(id: string): boolean;
 }
+
+/**
+ * De volledige afgeronde-wedstrijdlijst voor een bestand dat de gebruiker
+ * meeneemt (JSON-back-up én seizoensexport): precies wat Historie toont, maar
+ * fail-closed. Cloudmodus: `safeListForBackup()` (geen bestand zolang de
+ * cloudlijst niet server-bevestigd is: nog niet ontvangen, alleen
+ * cache/offline of een cloud-leesfout). Lokale modus: `safeListStrict()`
+ * (één onleesbaar item = `error`, nooit een stilzwijgend kortere lijst).
+ * Eén gedeelde bron, zodat beide exports zich hetzelfde gedragen.
+ */
+export function readCompletedGamesForExport(
+  repo: CompletedGameRepository,
+): CompletedGamesReadResult {
+  if (repo.safeListForBackup) return repo.safeListForBackup();
+  if (repo.safeListStrict) return repo.safeListStrict();
+  if (repo.safeList) return repo.safeList();
+  return { status: 'ok', games: repo.list() };
+}

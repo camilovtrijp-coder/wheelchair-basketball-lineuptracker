@@ -25,7 +25,10 @@ import type { ResolvedAppRepositories } from '../infrastructure/repositories/res
 import type { SyncStatusApi } from '../application/sync/useSyncStatus';
 import { LocalStorageGameRepository } from '../infrastructure/game/LocalStorageGameRepository';
 import { LocalStorageCompletedGameRepository } from '../infrastructure/game/LocalStorageCompletedGameRepository';
-import type { CompletedGameRepository } from '../application/game/CompletedGameRepository';
+import {
+  readCompletedGamesForExport,
+  type CompletedGameRepository,
+} from '../application/game/CompletedGameRepository';
 import { LocalStoragePendingFinalizeRepository } from '../infrastructure/game/LocalStoragePendingFinalizeRepository';
 import { LocalStorageLangRepository } from '../infrastructure/i18n/LocalStorageLangRepository';
 import {
@@ -1925,11 +1928,9 @@ export function App({
                 classBaseLimit: settings.classBaseLimit as number,
                 maxBonus: settings.maxBonus as number,
               },
-              // Dezelfde (samengevoegde) lijst als Historie; een leesfout blijft zichtbaar.
-              readGames: () =>
-                completedGameRepo.safeList
-                  ? completedGameRepo.safeList()
-                  : { status: 'ok', games: completedGameRepo.list() },
+              // Dezelfde fail-closed bron als de JSON-back-up: de Historie-lijst,
+              // maar een fout zolang die (cloud) niet server-bevestigd is.
+              readGames: () => readCompletedGamesForExport(completedGameRepo),
             }}
           />
         ) : tab === 'stats' ? (
