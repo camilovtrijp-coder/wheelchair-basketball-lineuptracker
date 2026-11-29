@@ -9,6 +9,13 @@ import {
   turnoversPer10,
 } from '../../domain/game/turnoverStats';
 import { shareOrDownloadCsv } from '../../infrastructure/game/shareOrDownloadCsv';
+import { shareOrDownloadSeasonExport } from '../../infrastructure/seasonExport/shareOrDownloadSeasonExport';
+import {
+  runSeasonExport,
+  type SeasonExportOutcome,
+} from '../../application/seasonExport/runSeasonExport';
+import type { SeasonExportSettingsInput } from '../../domain/seasonExport';
+import type { CompletedGamesReadResult } from '../../application/game/CompletedGameRepository';
 import { translate, type Lang, type StringKey } from '../../i18n/strings';
 import { CorrectSegmentDialog, describeCorrectableFields } from './CorrectSegmentDialog';
 import { DiscardLocalCorrectionDialog } from './DiscardLocalCorrectionDialog';
@@ -140,6 +147,19 @@ export interface HistoryPanelProps {
    */
   tag1Label?: string;
   tag2Label?: string;
+  /**
+   * Seizoensexport: instellingen voor het bestand en de leesfunctie voor
+   * dezelfde lijst als Historie toont, fail-closed via
+   * `readCompletedGamesForExport` (zelfde bron als de JSON-back-up: geen
+   * bestand zolang de cloudlijst niet server-bevestigd is, ook offline/cache).
+   * `undefined` = geen exportknop. Extra UI-vangnet: een nog niet geladen
+   * (`cloudSync === null`) of onleesbare (`cloudReadError`) cloudhistorie
+   * geeft ook geen bestand.
+   */
+  seasonExport?: {
+    settings: SeasonExportSettingsInput;
+    readGames: () => CompletedGamesReadResult;
+  };
 }
 
 /** PR 7.6a, plan §D.2: één indicator per wedstrijd. */
@@ -212,7 +232,10 @@ export function HistoryPanel({
   onDiscardLocalCorrection,
   tag1Label = '',
   tag2Label = '',
+  seasonExport,
 }: HistoryPanelProps) {
+  const [exportOutcome, setExportOutcome] = useState<SeasonExportOutcome | null>(null);
+  const [exportBusy, setExportBusy] = useState(false);
   const [correctingId, setCorrectingId] = useState<string | null>(null);
   const [correctionSaved, setCorrectionSaved] = useState(false);
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
@@ -242,6 +265,60 @@ export function HistoryPanel({
     focusHeadingAfterDiscard.current = false;
     detailHeadingRef.current?.focus();
   }, [discardConfirmOpen, openStatusForDiscard]);
+
+  async function handleSeasonExport() {
+    if (!seasonExport || exportBusy) return;
+    setExportBusy(true);
+    setExportOutcome(null);
+    const outcome = await runSeasonExport({
+      readGames: seasonExport.readGames,
+      settings: seasonExport.settings,
+      deliver: shareOrDownloadSeasonExport,
+      shareTitle: t(lang, 'seasonExportShareTitle'),
+      historyIncomplete: cloudSync === null || cloudReadError === true,
+      expectedGameCount: games.filter((g) => g.deletedAt == null).length,
+    });
+    setExportOutcome(outcome);
+    setExportBusy(false);
+  }
+
+  const exportOutcomeKey: StringKey | null =
+    exportOutcome === 'shared'
+      ? 'seasonExportShared'
+      : exportOutcome === 'downloaded'
+        ? 'seasonExportDownloaded'
+        : exportOutcome === 'empty'
+          ? 'seasonExportEmpty'
+          : exportOutcome === 'read-error'
+            ? 'seasonExportReadError'
+            : exportOutcome === 'failed'
+              ? 'seasonExportFailed'
+              : null;
+  const seasonExportBlock = seasonExport ? (
+    <div className="history-season-export" data-testid="season-export">
+      <button
+        type="button"
+        className="btn-outline"
+        data-testid="season-export-btn"
+        aria-describedby="history-season-export-hint"
+        disabled={games.length === 0 || exportBusy}
+        onClick={() => void handleSeasonExport()}
+      >
+        {t(lang, 'seasonExportBtn')}
+      </button>
+      <span id="history-season-export-hint" className="history-season-export__hint">
+        {t(lang, 'seasonExportHint')}
+      </span>
+      {exportOutcomeKey != null ? (
+        <p
+          role={exportOutcome === 'read-error' || exportOutcome === 'failed' ? 'alert' : 'status'}
+          data-testid="season-export-status"
+        >
+          {t(lang, exportOutcomeKey)}
+        </p>
+      ) : null}
+    </div>
+  ) : null;
 
   const errorBanner = saveError ? (
     <p className="settings-error" role="alert" data-testid="history-save-error">
@@ -608,6 +685,7 @@ export function HistoryPanel({
       {tombstoneNoticeBanner}
       {cloudReadErrorBanner}
       {cloudSyncIndicator}
+      {seasonExportBlock}
       {games.length === 0 ? (
         <p className="history-empty" data-testid="history-empty">
           {t(lang, 'historyEmpty')}
