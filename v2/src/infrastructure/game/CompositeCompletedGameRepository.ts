@@ -266,6 +266,21 @@ export class CompositeCompletedGameRepository implements CompletedGameRepository
     return this.readLocal();
   }
 
+  safeListForBackup(): CompletedGamesReadResult {
+    // Zelfde samenvoeging als Historie (`safeList()`), maar fail-closed: een
+    // lokale strikte leesfout of een cloudlijst die nog niet server-bevestigd
+    // is (nooit ontvangen, alleen cache/offline) is nooit "leeg" of "volledig"
+    // — de aanroeper maakt dan GEEN bestand.
+    const localResult = this.local.safeListStrict ? this.local.safeListStrict() : this.readLocal();
+    if (localResult.status === 'error') return { status: 'error', games: [] };
+    if (this.cloudSync === null || this.cloudSync.fromCache) {
+      return { status: 'error', games: [] };
+    }
+    const games = this.mergeGames(localResult.games, this.cloudGames);
+    if (games.length > 0) return { status: 'ok', games };
+    return { status: localResult.status, games: [] };
+  }
+
   add(game: CompletedGame): boolean {
     const ok = this.local.add(game);
     if (ok) this.notify();

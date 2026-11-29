@@ -153,21 +153,33 @@ export function BackupPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [organizationId, teamId, canWrite]);
 
+  function readCompletedForBackup() {
+    if (completedGameRepo.safeListForBackup) return completedGameRepo.safeListForBackup();
+    if (completedGameRepo.safeListStrict) return completedGameRepo.safeListStrict();
+    if (completedGameRepo.safeList) return completedGameRepo.safeList();
+    return { status: 'ok' as const, games: completedGameRepo.list() };
+  }
+
   function handleExport() {
     if (!canWrite) return;
     // Externe PR-6.6-review: zelfde reden als captureSnapshot() — een
     // storage-/parsefout OF een individueel corrupt/mistagged item mag
     // nooit als "leeg"/"volledig" geëxporteerd worden. `safeListStrict()`
     // (i.p.v. het permissievere `safeList()`) meldt daarom al bij één
-    // afgekeurd item `status:'error'`.
-    const completedResult = completedGameRepo.safeListStrict
-      ? completedGameRepo.safeListStrict()
-      : completedGameRepo.safeList
-        ? completedGameRepo.safeList()
-        : { status: 'ok' as const, games: completedGameRepo.list() };
+    // afgekeurd item `status:'error'`. In cloudmodus levert
+    // `safeListForBackup()` precies de lijst die Historie toont (lokaal +
+    // cloud) en faalt die zolang de cloudlijst niet server-bevestigd is:
+    // dan komt er een foutmelding en GEEN bestand.
+    const completedResult = readCompletedForBackup();
     const activeResult = gameRepo.safeRead();
     if (completedResult.status === 'error' || activeResult.status === 'error') {
-      setState({ step: 'error', message: t(lang, 'statsReadError') });
+      setState({
+        step: 'error',
+        message: t(
+          lang,
+          completedResult.status === 'error' ? 'backupHistoryUnavailable' : 'statsReadError',
+        ),
+      });
       return;
     }
     const payload = buildBackupPayload(
@@ -241,6 +253,13 @@ export function BackupPanel({
       return;
     }
     const snapshot = snapshotResult.snapshot;
+    // De herstelback-up moet de volledige huidige historie bevatten (ook
+    // cloud-only wedstrijden); lukt dat niet, dan schrijven we niets.
+    const recoveryCompleted = readCompletedForBackup();
+    if (recoveryCompleted.status === 'error') {
+      setState({ step: 'error', message: t(lang, 'backupHistoryUnavailable') });
+      return;
+    }
 
     // Plan §C.8: eerst automatisch een herstelback-up van de HUIDIGE
     // doelcontext downloaden, vóór er iets geschreven wordt.
@@ -249,7 +268,7 @@ export function BackupPanel({
         settings: snapshot.settings,
         roster: snapshot.roster,
         activeGame: snapshot.activeGame,
-        completedGames: snapshot.completedGames,
+        completedGames: recoveryCompleted.games,
         lang,
       },
       new Date(),

@@ -297,6 +297,8 @@ const nl = {
   statsNoCombos: 'Geen combinaties gevonden met dit filter.',
   statsReadError:
     'Kon de wedstrijdhistorie niet lezen. Probeer het later opnieuw of herlaad het tabblad.',
+  backupHistoryUnavailable:
+    'De wedstrijdhistorie kon niet volledig worden geladen (bijvoorbeeld zonder verbinding). Er is geen back-up gemaakt, zodat je geen onvolledig bestand krijgt. Maak verbinding en probeer het opnieuw.',
   statsPartialSingular: '1 segment bevat onbekende spelersreferenties en is overgeslagen.',
   statsPartialPlural:
     '{count} segmenten bevatten onbekende spelersreferenties en zijn overgeslagen.',
@@ -1306,6 +1308,8 @@ const en = {
   statsNoData: 'No match data yet. Play and finish a match to see stats here.',
   statsNoCombos: 'No combinations found with this filter.',
   statsReadError: "Couldn't read the match history. Try again later or reload the tab.",
+  backupHistoryUnavailable:
+    "The match history couldn't be fully loaded (for example without a connection). No backup was made, so you don't get an incomplete file. Reconnect and try again.",
   statsPartialSingular: '1 segment contains unknown player references and was skipped.',
   statsPartialPlural: '{count} segments contain unknown player references and were skipped.',
   statsCurrentGame: 'Current match',

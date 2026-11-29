@@ -58,6 +58,20 @@ export interface CompletedGameRepository {
    */
   safeListStrict?(): CompletedGamesReadResult;
   /**
+   * Volledige lijst voor back-up-EXPORT: precies wat Historie toont (lokaal
+   * + cloud samengevoegd, zonder getombstoned items), maar alleen als die
+   * lijst betrouwbaar compleet is. Cloud-adapters geven `status: 'error'`
+   * zolang er geen server-bevestigde cloudsnapshot is (nog niets ontvangen,
+   * alleen cache/offline, of een cloud-leesfout), én bij elke lokale
+   * strikte leesfout (zie `safeListStrict()`), zodat een export nooit een
+   * lege of onvolledige lijst als volledig presenteert. Bewust GEEN
+   * vervanger van `safeListStrict()`: import-readback en rollback
+   * vergelijken met de LOKALE lijst (`replaceAll()` schrijft alleen
+   * lokaal). Zonder deze methode (lokale modus) valt de aanroeper terug op
+   * `safeListStrict()`.
+   */
+  safeListForBackup?(): CompletedGamesReadResult;
+  /**
    * Voegt een net afgeronde wedstrijd vooraan toe. `false` als de opslag
    * faalde (bijv. quota overschreden) of `game` niet bij deze
    * organisatie/team hoort.
