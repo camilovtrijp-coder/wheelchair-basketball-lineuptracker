@@ -7,6 +7,7 @@ import { trendsFixBEn, trendsFixBNl } from './trendsFixBStrings';
 import { trendsFilterSummaryEn, trendsFilterSummaryNl } from './trendsFilterSummaryStrings';
 import { quickEn, quickNl } from './quickStrings';
 import { calmEn, calmNl } from './calmStrings';
+import { seasonExportEn, seasonExportNl } from './seasonExportStrings';
 import { quarterStartEn, quarterStartNl } from './quarterStartStrings';
 
 export const LANG_STORAGE_KEY = 'lineup-tracker-lang';
@@ -1047,6 +1048,7 @@ const nl = {
   ...trendsFilterSummaryNl,
   ...quickNl,
   ...calmNl,
+  ...seasonExportNl,
   ...quarterStartNl,
 } as const;
 
@@ -2018,6 +2020,7 @@ const en = {
   ...trendsFilterSummaryEn,
   ...quickEn,
   ...calmEn,
+  ...seasonExportEn,
   ...quarterStartEn,
 } as const;
 
