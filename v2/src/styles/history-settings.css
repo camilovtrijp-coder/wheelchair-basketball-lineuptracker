@@ -414,3 +414,21 @@
   color: var(--lt-color-muted);
   font-size: var(--lt-font-size-sm);
 }
+
+.history-panel .history-season-export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lt-space-2);
+  margin-bottom: var(--lt-space-3);
+}
+
+.history-panel .history-season-export__hint {
+  color: var(--lt-color-muted);
+  font-size: var(--lt-font-size-sm);
+}
+
+.history-panel .history-season-export p {
+  flex-basis: 100%;
+  margin: 0;
+}

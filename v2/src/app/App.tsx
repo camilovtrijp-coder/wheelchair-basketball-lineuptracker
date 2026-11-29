@@ -1917,6 +1917,20 @@ export function App({
             syncStatuses={repositories.gameSync ? finalizeStatuses : undefined}
             cloudSync={repositories.gameSync ? completedGamesCloudSync : undefined}
             cloudReadError={repositories.gameSync ? completedGamesCloudError : undefined}
+            seasonExport={{
+              settings: {
+                teamName: (settings.teamName as string) || '',
+                quarterCount: settings.quarterCount as number,
+                useClassLimit: settings.useClassLimit === true,
+                classBaseLimit: settings.classBaseLimit as number,
+                maxBonus: settings.maxBonus as number,
+              },
+              // Dezelfde (samengevoegde) lijst als Historie; een leesfout blijft zichtbaar.
+              readGames: () =>
+                completedGameRepo.safeList
+                  ? completedGameRepo.safeList()
+                  : { status: 'ok', games: completedGameRepo.list() },
+            }}
           />
         ) : tab === 'stats' ? (
           // PR 6.4: Stats-tab. Lees-only — geen write-flow, geen extra
